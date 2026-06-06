@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SENTRY-OS | Smart Access Control</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        :root { --neon-blue: #00f2ff; --neon-green: #3bff7c; --neon-red: #ff3b3b; --panel-bg: rgba(255, 255, 255, 0.03); }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #020205; color: white; font-family: 'Courier New', monospace; overflow: hidden; }
+        .dashboard { display: flex; justify-content: space-around; align-items: center; height: 100vh; background: radial-gradient(circle at center, #0a192f 0%, #020205 100%); padding: 20px; }
+        .mirror-panel { width: 450px; padding: 25px; background: var(--panel-bg); border: 2px solid var(--neon-blue); border-radius: 15px; backdrop-filter: blur(10px); box-shadow: 0 0 30px rgba(0, 242, 255, 0.2); }
+        #live-stream { width: 100%; height: 300px; border-radius: 10px; border: 3px solid var(--neon-blue); object-fit: cover; background: #000; transition: all 0.8s; }
+        .workspace-reveal { border-color: var(--neon-green) !important; box-shadow: 0 0 40px rgba(59, 255, 124, 0.4); }
+        .status-box { margin-top: 20px; padding: 20px; border-top: 2px solid #333; text-align: center; }
+        #status-text { font-size: 28px; color: var(--neon-blue); margin-bottom: 10px; text-shadow: 0 0 10px currentColor; }
+        .door-container { perspective: 2000px; width: 320px; height: 600px; }
+        .door-frame { width: 100%; height: 100%; border: 12px solid #1a1a1a; background: #000; transform-style: preserve-3d; }
+        .door-leaf { width: 100%; height: 100%; background: linear-gradient(135deg, #2a2a2a 0%, #0a0a0a 100%); transform-origin: left; transition: transform 1.8s cubic-bezier(0.4, 0, 0.2, 1); }
+        .door-leaf.open { transform: rotateY(-120deg); }
+        #access-loader { display: none; width: 100%; height: 4px; background: #111; margin-top: 10px; position: relative; overflow: hidden; }
+        #loader-progress { width: 0%; height: 100%; background: var(--neon-green); box-shadow: 0 0 10px var(--neon-green); }
+        .emergency-active { animation: flash 0.5s infinite alternate; }
+        @keyframes flash { from { background: #020205; } to { background: rgba(255, 0, 0, 0.15); } }
+    </style>
+</head>
+<body id="ui-body">
+    <div class="dashboard">
+        <div class="mirror-panel">
+            <div style="color:var(--neon-blue); font-size:11px; margin-bottom:15px;">◉ SENTRY_SCANNER_v2.0</div>
+            <img id="live-stream" src="" alt="Awaiting Stream..." />
+            <div id="access-loader"><div id="loader-progress"></div></div>
+            <div class="status-box">
+                <h2 id="status-text">INITIALIZING</h2>
+                <p id="user-name">SCANNING FOR SUBJECT...</p>
+            </div>
+        </div>
+        <div class="door-container">
+            <div class="door-frame"><div id="door" class="door-leaf"></div></div>
+        </div>
+    </div>
+    <script>
+        const socket = io();
+        const streamImg = document.getElementById('live-stream');
+        socket.on('video_frame', (data) => { streamImg.src = 'data:image/jpeg;base64,' + data.image; });
+
+        socket.on('door_trigger', (data) => {
+            const statusText = document.getElementById('status-text');
+            const userText = document.getElementById('user-name');
+            const door = document.getElementById('door');
+            const progress = document.getElementById('loader-progress');
+
+            if (data.status === 'known') {
+                statusText.innerText = 'AUTHORIZED';
+                statusText.style.color = 'var(--neon-green)';
+                userText.innerText = 'WELCOME, ' + data.user.toUpperCase();
+                streamImg.classList.add('workspace-reveal');
+                door.classList.add('open');
+                document.getElementById('access-loader').style.display = 'block';
+                
+                setTimeout(() => { 
+                    progress.style.transition = 'width 2.5s linear';
+                    progress.style.width = '100%'; 
+                }, 100);
+
+                // REDIRECT TO WORKSPACE
+                setTimeout(() => {
+                    window.location.href = `/workspace?user=${encodeURIComponent(data.user)}`;
+                }, 2800);
+
+            } else {
+                statusText.innerText = 'INTRUDER';
+                statusText.style.color = 'var(--neon-red)';
+                document.getElementById('ui-body').classList.add('emergency-active');
+                setTimeout(() => { document.getElementById('ui-body').classList.remove('emergency-active'); }, 3000);
+            }
+        });
+    </script>
+</body>
+</html>
